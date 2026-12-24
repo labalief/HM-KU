@@ -100,11 +100,13 @@ small{color:#999}
 <h2>Foto Timesheet</h2>
 <label style="display:block;text-align:center;background:#0a7;color:#fff;padding:14px;border-radius:10px;font-weight:bold">Foto Timesheet<input type="file" accept="image/*" capture="environment" onchange="simpanFoto('TS',event)" style="display:none"></label><img id="prevTS" style="width:100%;border-radius:10px;margin-top:10px;display:none">
   <img id="prevTS" style="width:100%;border-radius:10px;margin-top:10px;display:none">
+  <button id="lihatTS" onclick="lihatFoto('TS')">Lihat Timesheet</button>
 <button onclick="unduhPDF('TS',false)">Unduh PDF Tanggal Ini</button>
 <button onclick="unduhPDF('TS',true)">Unduh PDF Sebulan</button>
 <h2 style="margin-top:20px">Foto SPL</h2>
 <label style="display:block;text-align:center;background:#07a;color:#fff;padding:14px;border-radius:10px;font-weight:bold">Foto SPL<input type="file" accept="image/*" capture="environment" onchange="simpanFoto('SPL',event)" style="display:none"></label><img id="prevSPL" style="width:100%;border-radius:10px;margin-top:10px;display:none">
   <img id="prevSPL" style="width:100%;border-radius:10px;margin-top:10px;display:none">
+  <button id="lihatSPL" onclick="lihatFoto('SPL')">Lihat SPL</button>
 <button onclick="unduhPDF('SPL',false)">Unduh PDF SPL Tanggal Ini</button>
 <button onclick="unduhPDF('SPL',true)">Unduh PDF SPL Sebulan</button>
  </div>
@@ -373,9 +375,10 @@ function simpanFoto(j,ev){
   c.height=Math.round(img.height*s);
   c.getContext('2d').drawImage(img,0,0,c.width,c.height);
   const isi={data:c.toDataURL('image/jpeg',0.75),w:c.width,h:c.height};
-  dbFoto.transaction('foto','readwrite').objectStore('foto').put(isi,j+'-'+tglPilih());
-  const p=document.getElementById('prev'+j);
-  p.src=isi.data;p.style.display='block';
+    const q=dbFoto.transaction('foto','readwrite').objectStore('foto').put(isi,j+'-'+tglPilih());
+  q.onsuccess=()=>muatFoto();
+  
+ 
   alert('Foto '+j+' tanggal '+tglPilih()+' tersimpan say');
  };
  img.src=URL.createObjectURL(f);
@@ -385,10 +388,18 @@ async function muatFoto(){
  for(const j of ['TS','SPL']){
   const isi=await ambilFoto(j+'-'+tglPilih());
   const p=document.getElementById('prev'+j);
-  if(isi){p.src=isi.data;p.style.display='block'}
-  else p.style.display='none';
+    const b=document.getElementById('lihat'+j);
+   p.style.display='none';
+   if(isi){p.src=isi.data;b.textContent='Lihat '+(j=='TS'?'Timesheet':'SPL')+' (ada)'}
+   else{p.removeAttribute('src');b.textContent='Lihat '+(j=='TS'?'Timesheet':'SPL')+' (kosong)'}
+ 
  }
 }
+  function lihatFoto(j){
+ const p=document.getElementById('prev'+j);
+ if(!p.getAttribute('src')){alert('Tanggal ini belum ada fotonya say');return}
+ p.style.display=p.style.display=='block'?'none':'block';
+  }
 document.querySelector('input[type="date"]').addEventListener('change',muatFoto);
 async function unduhPDF(j,sebulan){
  const daftar=[];
