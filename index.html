@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HM Ku</title>
+ <link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<meta name="theme-color" content="#111111">
 <style>
 body{font-family:sans-serif;background:#111;color:#eee;margin:0;padding:16px}
 .card{background:#1d1d1d;border-radius:14px;padding:16px;margin-bottom:14px}
@@ -304,6 +307,7 @@ const kini=new Date();
 $('tgl').value=kini.toISOString().slice(0,10);
 $('bulan').value=kini.toISOString().slice(0,7);
 tampil();gantiTanggal();
+ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
 </body>
 </html>
