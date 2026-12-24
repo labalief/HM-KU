@@ -8,6 +8,7 @@
 body{font-family:sans-serif;background:#111;color:#eee;margin:0;padding:16px}
 .card{background:#1d1d1d;border-radius:14px;padding:16px;margin-bottom:14px}
 h2{margin:0 0 12px;font-size:18px}
+h3{margin:16px 0 4px;font-size:14px;color:#f5a623}
 label{display:block;font-size:13px;color:#aaa;margin-top:10px}
 input{width:100%;padding:11px;border-radius:9px;border:1px solid #333;background:#262626;color:#fff;box-sizing:border-box;font-size:16px}
 button{width:100%;padding:13px;border:0;border-radius:10px;background:#f5a623;color:#111;font-weight:bold;font-size:16px;margin-top:14px}
@@ -40,8 +41,12 @@ small{color:#999}
 <label>Grid</label><input id="grid">
 <label>HM dasar (Rp)</label><input id="hmDasar" type="number">
 <label>Gaji pokok (Rp)</label><input id="gaji" type="number">
-<label>Tunjangan total (Rp)</label><input id="tunjangan" type="number">
-<label>Potongan total (Rp)</label><input id="potongan" type="number">
+<label>Bonus Non Produksi (Rp, kosongkan kalau tidak ada)</label><input id="bonus" type="number">
+<label>Loan Medis (Rp)</label><input id="loan" type="number">
+<label>Total Pajak (Rp)</label><input id="pajak" type="number">
+<label>Tunjangan Gross Up Pajak (Rp)</label><input id="grossup" type="number">
+<label>Potongan Koperasi (Rp)</label><input id="koperasi" type="number">
+<label>Iuran SPTB (Rp)</label><input id="sptb" type="number">
 <label>Tanggal hari ke-1 (awal roster)</label><input id="roster" type="date">
 <label>Buka buku</label><input id="mulai" type="date">
 <label>Tutup buku</label><input id="tutup" type="date">
@@ -73,7 +78,7 @@ small{color:#999}
 <small>Kotak berbingkai kuning = sudah diisi. Merah = tanggal merah, coret = tidak masuk.</small>
 </div>
 
-<div class="card"><h2>Ringkasan Periode</h2><div id="ringkas"></div>
+<div class="card"><h2>Rincian Seperti Slip</h2><div id="ringkas"></div>
 <button class="wa" onclick="backupWA()">Kirim Rekap ke WhatsApp</button>
 </div>
 
@@ -119,7 +124,9 @@ let status='normal',editIdx=-1,perkiraan=0;
 let atur=JSON.parse(localStorage.getItem('atur')||'null')||
 {grid:'OP3J04',hmDasar:16280,gaji:4710000,roster:'2026-12-11',mulai:'2026-12-11',tutup:'2027-01-15'};
 if(!atur.roster)atur.roster=atur.mulai;
-atur.tunjangan=atur.tunjangan||0;atur.potongan=atur.potongan||0;
+['bonus','loan','pajak','grossup'].forEach(k=>atur[k]=atur[k]||0);
+if(atur.koperasi==null)atur.koperasi=42000;
+if(atur.sptb==null)atur.sptb=20000;
 let data=JSON.parse(localStorage.getItem('data')||'[]');
 const rp=n=>'Rp '+Math.round(n).toLocaleString('id-ID');
 const $=id=>document.getElementById(id);
@@ -158,12 +165,14 @@ function cek(){
 }
 function isiAtur(){
  $('grid').value=atur.grid;$('hmDasar').value=atur.hmDasar;$('gaji').value=atur.gaji;
- $('tunjangan').value=atur.tunjangan;$('potongan').value=atur.potongan;
+ $('bonus').value=atur.bonus;$('loan').value=atur.loan;$('pajak').value=atur.pajak;
+ $('grossup').value=atur.grossup;$('koperasi').value=atur.koperasi;$('sptb').value=atur.sptb;
  $('roster').value=atur.roster;$('mulai').value=atur.mulai;$('tutup').value=atur.tutup;
 }
 function simpanAtur(){
  atur={grid:$('grid').value,hmDasar:+$('hmDasar').value,gaji:+$('gaji').value,
- tunjangan:+$('tunjangan').value||0,potongan:+$('potongan').value||0,
+ bonus:+$('bonus').value||0,loan:+$('loan').value||0,pajak:+$('pajak').value||0,
+ grossup:+$('grossup').value||0,koperasi:+$('koperasi').value||0,sptb:+$('sptb').value||0,
  roster:$('roster').value,mulai:$('mulai').value,tutup:$('tutup').value};
  localStorage.setItem('atur',JSON.stringify(atur));tampil();gantiTanggal();
 }
@@ -245,9 +254,10 @@ function backupWA(){
   ' | OT '+(d.ot==null?jamOT(d.hari):d.ot)+' | Rit '+d.rit+' | HM '+d.hm+
   ' | x'+d.kali+(d.spl?' | SPL '+d.spl:'')+' | '+rp(hitung(d).total)+'\n';
  });
- teks+='\nPerkiraan terima: *'+rp(perkiraan)+'*';
+ teks+='\nPerkiraan bersih: *'+rp(perkiraan)+'*';
  window.open('https://wa.me/?text='+encodeURIComponent(teks),'_blank');
 }
+function baris(nama,nilai){return '<div class="row"><span>'+nama+'</span><b>'+rp(nilai)+'</b></div>';}
 function tampil(){
  isiAtur();
  const urut=data.map((d,i)=>({...d,_i:i})).sort((a,b)=>a.tgl.localeCompare(b.tgl));
@@ -266,18 +276,28 @@ function tampil(){
   '<button class="hapus" onclick="hapus('+d._i+')">Hapus</button></div>';
  });
  $('daftar').innerHTML=html||'<small>Belum ada data</small>';
- perkiraan=atur.gaji+atur.tunjangan-atur.potongan+kumpul;
+ const g=atur.gaji,lembur=totOT+totSPL;
+ const jkk=g*0.0204,bpjsKes=g*0.04;
+ const pendapatan=g+lembur+jkk+bpjsKes+atur.grossup+totUangHM+atur.bonus;
+ const potongan=atur.loan+jkk+g*0.02+g*0.01+g*0.01+atur.koperasi+atur.sptb+bpjsKes+atur.pajak;
+ perkiraan=pendapatan-potongan;
  $('ringkas').innerHTML=
- '<div class="row"><span>Grid</span><b>'+atur.grid+'</b></div>'+
- '<div class="row"><span>Periode</span><b>'+atur.mulai+' s/d '+atur.tutup+'</b></div>'+
+ '<div class="row"><span>Grid / periode</span><b>'+atur.grid+'<br><small>'+atur.mulai+' s/d '+atur.tutup+'</small></b></div>'+
  '<div class="row"><span>Total HM / ritasi</span><b>'+totHM.toFixed(1)+' / '+totRit.toFixed(1)+'</b></div>'+
- '<div class="row"><span>Uang HM</span><b>'+rp(totUangHM)+'</b></div>'+
- '<div class="row"><span>Overtime</span><b>'+rp(totOT)+'</b></div>'+
- '<div class="row"><span>SPL</span><b>'+rp(totSPL)+'</b></div>'+
- '<div class="row"><span>Gaji pokok</span><b>'+rp(atur.gaji)+'</b></div>'+
- '<div class="row"><span>Tunjangan</span><b>'+rp(atur.tunjangan)+'</b></div>'+
- '<div class="row"><span>Potongan</span><b>- '+rp(atur.potongan)+'</b></div>'+
- '<div class="row"><span>Perkiraan terima</span><span class="big">'+rp(perkiraan)+'</span></div>';
+ '<h3>Pendapatan</h3>'+
+ baris('Gaji Pokok',g)+baris('Total Lembur',lembur)+
+ baris('JKK & JKM',jkk)+baris('BPJS Kesehatan',bpjsKes)+
+ baris('Tunj. Gross Up Pajak',atur.grossup)+
+ baris('Ins. Operator Main Equip.',totUangHM)+
+ baris('Ins. Bonus Non Produksi',atur.bonus)+
+ baris('Total Pendapatan',pendapatan)+
+ '<h3>Potongan</h3>'+
+ baris('Loan Medis',atur.loan)+baris('JKK & JKM',jkk)+
+ baris('EE BPJS TK JHT',g*0.02)+baris('EE BPJS Kesehatan',g*0.01)+
+ baris('EE BPJS TK Pension',g*0.01)+baris('Potongan Koperasi',atur.koperasi)+
+ baris('Iuran SPTB',atur.sptb)+baris('BPJS Kesehatan',bpjsKes)+
+ baris('Total Pajak',atur.pajak)+baris('Total Potongan',potongan)+
+ '<div class="row"><span>Pendapatan Bersih</span><span class="big">'+rp(perkiraan)+'</span></div>';
  kalender();banding();
 }
 const kini=new Date();
