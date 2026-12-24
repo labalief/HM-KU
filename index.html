@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HM Ku</title>
+<style>
+body{font-family:sans-serif;background:#111;color:#eee;margin:0;padding:16px}
+.card{background:#1d1d1d;border-radius:14px;padding:16px;margin-bottom:14px}
+h2{margin:0 0 12px;font-size:18px}
+label{display:block;font-size:13px;color:#aaa;margin-top:10px}
+input,select{width:100%;padding:11px;border-radius:9px;border:1px solid #333;background:#262626;color:#fff;box-sizing:border-box;font-size:16px}
+button{width:100%;padding:13px;border:0;border-radius:10px;background:#f5a623;color:#111;font-weight:bold;font-size:16px;margin-top:14px}
+.row{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #2c2c2c;font-size:14px}
+.big{font-size:22px;font-weight:bold;color:#f5a623}
+small{color:#999}
+#kaliInfo{margin-top:12px;padding:11px;border-radius:9px;background:#262626;text-align:center;font-size:15px}
+</style>
+</head>
+<body>
+
+<div class="card">
+<h2>Pengaturan</h2>
+<label>Grid</label><input id="grid">
+<label>HM dasar (Rp)</label><input id="hmDasar" type="number">
+<label>Gaji pokok (Rp)</label><input id="gaji" type="number">
+<label>Buka buku</label><input id="mulai" type="date">
+<label>Tutup buku</label><input id="tutup" type="date">
+<button onclick="simpanAtur()">Simpan Pengaturan</button>
+</div>
+
+<div class="card">
+<h2>Isi Hari Ini</h2>
+<label>Tanggal</label><input id="tgl" type="date">
+<label>Hari ke-</label>
+<select id="hari">
+<option value="1">1</option><option value="2">2</option>
+<option value="3">3</option><option value="4">4</option>
+<option value="5">5</option><option value="6">6</option>
+<option value="0">Libur</option>
+</select>
+<label>Ritasi (TRIP, maks 2)</label><input id="rit" type="number" step="0.1" min="0" max="2" oninput="cekKali()">
+<label>HM</label><input id="hm" type="number" step="0.1" oninput="cekKali()">
+<div id="kaliInfo">Isi ritasi dan HM, perkalian muncul di sini</div>
+<label>Lembur tambahan (jam)</label><input id="lembur" type="number" step="0.5" value="0">
+<button onclick="tambah()">Simpan Hari Ini</button>
+</div>
+
+<div class="card">
+<h2>Ringkasan Periode</h2>
+<div id="ringkas"></div>
+</div>
+
+<div class="card">
+<h2>Harian</h2>
+<div id="daftar"></div>
+</div>
+
+<script>
+// Batas atas HM per baris TRIP, urut perkalian 1.4, 1.25, 1.1, 1, 0.9, 0.8, 0.65
+const TABEL={
+1:[0.6,0.7],2:[1.2,1.4],3:[1.9,2.1,2.3],
+4:[2.5,2.8,3,3.1,3.4],5:[3.2,3.5,3.8,3.9,4.3],
+6:[3.8,4.2,4.6,4.7,5.1,5.8],
+7:[4.5,4.9,5.3,5.4,6,6.8,12],
+8:[5.1,5.6,6.1,6.2,6.9,7.7,12],
+9:[5.8,6.3,6.9,7,7.7,8.7,10],
+10:[6.4,7,7.6,7.8,8.6,9.7,12],
+11:[7.1,7.7,8.4,8.6,9.5,10.6,12],
+12:[7.7,8.4,9.2,9.4,10.3,11.6,12],
+13:[8.4,9.1,10,10.2,11.2,12],
+14:[9,9.8,10.7,10.9,12],
+15:[9.7,10.5,11.5,11.7,12],
+16:[10.3,11.3,12],
+17:[11,14],18:[11.6,14],19:[14],20:[15]
+};
+const KALI=[1.4,1.25,1.1,1,0.9,0.8,0.65];
+function cariKali(rit,hm){
+ const baris=TABEL[Math.round(rit*10)];
+ if(!baris||!hm)return 0;
+ for(let i=0;i<baris.length;i++)if(hm<=baris[i])return KALI[i];
+ return 0;
+}
+let atur=JSON.parse(localStorage.getItem('atur')||'null')||
+{grid:'OP3J04',hmDasar:16280,gaji:4710000,mulai:'2026-12-11',tutup:'2027-01-15'};
+let data=JSON.parse(localStorage.getItem('data')||'[]');
+const rp=n=>'Rp '+Math.round(n).toLocaleString('id-ID');
+const $=id=>document.getElementById(id);
+
+function cekKali(){
+ const rit=+$('rit').value,hm=+$('hm').value,k=cariKali(rit,hm);
+ $('kaliInfo').innerHTML=k?
+ 'Perkalian otomatis: <b style="color:#f5a623">'+String(k).replace('.',',')+'</b><br><small>Uang HM: '+rp(atur.hmDasar*k*hm)+'</small>':
+ 'Di luar tabel, cek lagi ritasi dan HM-nya';
+ return k;
+}
+function isiAtur(){
+ $('grid').value=atur.grid;$('hmDasar').value=atur.hmDasar;
+ $('gaji').value=atur.gaji;$('mulai').value=atur.mulai;$('tutup').value=atur.tutup;
+}
+function simpanAtur(){
+ atur={grid:$('grid').value,hmDasar:+$('hmDasar').value,gaji:+$('gaji').value,
+ mulai:$('mulai').value,tutup:$('tutup').value};
+ localStorage.setItem('atur',JSON.stringify(atur));tampil();
+}
+function hitung(d){
+ const sejam=atur.gaji/173;
+ const uangHM=atur.hmDasar*d.kali*d.hm;
+ const paket=d.hari==0?0:(d.hari==6?11.5:7.5)*sejam;
+ const lembur=d.lembur*2*sejam;
+ return{uangHM,paket,lembur,total:uangHM+paket+lembur};
+}
+function tambah(){
+ const rit=+$('rit').value||0,hm=+$('hm').value||0,kali=cariKali(rit,hm);
+ if(!kali){alert('Ritasi dan HM di luar tabel say');return;}
+ data.push({tgl:$('tgl').value,hari:+$('hari').value,hm:hm,
+ rit:rit,kali:kali,lembur:+$('lembur').value||0});
+ localStorage.setItem('data',JSON.stringify(data));tampil();
+}
+function tampil(){
+ isiAtur();
+ const urut=[...data].sort((a,b)=>a.tgl.localeCompare(b.tgl));
+ let kumpul=0,totHM=0,totRit=0,totUangHM=0,totOT=0,html='';
+ urut.forEach(d=>{
+  const h=hitung(d);kumpul+=h.total;totHM+=d.hm;totRit+=d.rit;
+  totUangHM+=h.uangHM;totOT+=h.paket+h.lembur;
+  html+='<div class="row"><span>'+d.tgl+'<br><small>HM '+d.hm+' | Rit '+d.rit+
+  ' | x'+d.kali+' | hari ke-'+(d.hari||'libur')+'</small></span><span>'+
+  rp(h.total)+'<br><small>total '+rp(kumpul)+'</small></span></div>';
+ });
+ $('daftar').innerHTML=html||'<small>Belum ada data</small>';
+ $('ringkas').innerHTML=
+ '<div class="row"><span>Grid</span><b>'+atur.grid+'</b></div>'+
+ '<div class="row"><span>Periode</span><b>'+atur.mulai+' s/d '+atur.tutup+'</b></div>'+
+ '<div class="row"><span>Total HM / ritasi</span><b>'+totHM.toFixed(1)+' / '+totRit.toFixed(1)+'</b></div>'+
+ '<div class="row"><span>Uang HM</span><b>'+rp(totUangHM)+'</b></div>'+
+ '<div class="row"><span>Overtime + lembur</span><b>'+rp(totOT)+'</b></div>'+
+ '<div class="row"><span>Gaji pokok</span><b>'+rp(atur.gaji)+'</b></div>'+
+ '<div class="row"><span>Perkiraan terima</span><span class="big">'+rp(atur.gaji+kumpul)+'</span></div>';
+}
+$('tgl').value=new Date().toISOString().slice(0,10);
+tampil();
+</script>
+</body>
+</html>
