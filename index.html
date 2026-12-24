@@ -96,6 +96,18 @@ small{color:#999}
 
 <div class="card"><h2>Harian</h2><div id="daftar"></div></div>
 
+ <div class="card">
+<h2>Foto Timesheet</h2>
+<label style="display:block;text-align:center;background:#0a7;color:#fff;padding:14px;border-radius:10px;font-weight:bold">Foto / Pilih Timesheet<input type="file" accept="image/*" onchange="simpanFoto('TS',event)" style="display:none"></label>
+<img id="prevTS" style="width:100%;border-radius:10px;margin-top:10px;display:none">
+<button onclick="unduhPDF('TS',false)">Unduh PDF Tanggal Ini</button>
+<button onclick="unduhPDF('TS',true)">Unduh PDF Sebulan</button>
+<h2 style="margin-top:20px">Foto SPL</h2>
+<label style="display:block;text-align:center;background:#07a;color:#fff;padding:14px;border-radius:10px;font-weight:bold">Foto / Pilih SPL<input type="file" accept="image/*" onchange="simpanFoto('SPL',event)" style="display:none"></label>
+<img id="prevSPL" style="width:100%;border-radius:10px;margin-top:10px;display:none">
+<button onclick="unduhPDF('SPL',false)">Unduh PDF SPL Tanggal Ini</button>
+<button onclick="unduhPDF('SPL',true)">Unduh PDF SPL Sebulan</button>
+ </div>
 <div class="card">
 <h2>Backup Data</h2>
 <button onclick="ekspor()">Ekspor Backup</button>
@@ -338,6 +350,106 @@ function impor(ev){
   }catch(e){alert('File-nya gak kebaca say')}
  });
 }
-</script>
+  let dbFoto;
+const bukaDB=indexedDB.open('hmku',1);
+bukaDB.onupgradeneeded=e=>e.target.result.createObjectStore('foto');
+bukaDB.onsuccess=e=>{dbFoto=e.target.result;muatFoto()};
+function tglPilih(){return document.querySelector('input[type="date"]').value}
+function ambilFoto(k){
+ return new Promise(r=>{
+  const q=dbFoto.transaction('foto').objectStore('foto').get(k);
+  q.onsuccess=()=>r(q.result);
+  q.onerror=()=>r(null);
+ });
+}
+function simpanFoto(j,ev){
+ const f=ev.target.files[0];
+ if(!f)return;
+ const img=new Image();
+ img.onload=()=>{
+  const s=Math.min(1,1400/Math.max(img.width,img.height));
+  const c=document.createElement('canvas');
+  c.width=Math.round(img.width*s);
+  c.height=Math.round(img.height*s);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  const isi={data:c.toDataURL('image/jpeg',0.75),w:c.width,h:c.height};
+  dbFoto.transaction('foto','readwrite').objectStore('foto').put(isi,j+'-'+tglPilih());
+  const p=document.getElementById('prev'+j);
+  p.src=isi.data;p.style.display='block';
+  alert('Foto '+j+' tanggal '+tglPilih()+' tersimpan say');
+ };
+ img.src=URL.createObjectURL(f);
+}
+async function muatFoto(){
+ if(!dbFoto)return;
+ for(const j of ['TS','SPL']){
+  const isi=await ambilFoto(j+'-'+tglPilih());
+  const p=document.getElementById('prev'+j);
+  if(isi){p.src=isi.data;p.style.display='block'}
+  else p.style.display='none';
+ }
+}
+document.querySelector('input[type="date"]').addEventListener('change',muatFoto);
+async function unduhPDF(j,sebulan){
+ const daftar=[];
+ let nama=j+'-'+tglPilih()+'.pdf';
+ if(sebulan){
+  const bln=document.querySelector('input[type="month"]').value;
+  nama=j+'-'+bln+'.pdf';
+  for(let d=1;d<=31;d++){
+   const isi=await ambilFoto(j+'-'+bln+'-'+String(d).padStart(2,'0'));
+   if(isi)daftar.push(isi);
+  }
+ }else{
+  const isi=await ambilFoto(j+'-'+tglPilih());
+  if(isi)daftar.push(isi);
+ }
+ if(!daftar.length){alert('Belum ada foto '+j+'-nya say');return}
+ buatPDF(daftar,nama);
+}
+function buatPDF(daftar,nama){
+ const enc=new TextEncoder();
+ const objek=[];
+ objek[1]=['<< /Type /Catalog /Pages 2 0 R >>'];
+ const kids=daftar.map((_,i)=>(3+i*3)+' 0 R').join(' ');
+ objek[2]=['<< /Type /Pages /Kids ['+kids+'] /Count '+daftar.length+' >>'];
+ daftar.forEach((isi,i)=>{
+  const hal=3+i*3,konten=hal+1,gbr=hal+2;
+  const lebar=isi.w>isi.h?842:595;
+  const tinggi=isi.w>isi.h?595:842;
+  const s=Math.min((lebar-40)/isi.w,(tinggi-40)/isi.h);
+  const w=Math.round(isi.w*s),h=Math.round(isi.h*s);
+  const x=Math.round((lebar-w)/2),y=Math.round((tinggi-h)/2);
+  objek[hal]=['<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+lebar+' '+tinggi+'] /Resources << /XObject << /Im '+gbr+' 0 R >> >> /Contents '+konten+' 0 R >>'];
+  const teks='q '+w+' 0 0 '+h+' '+x+' '+y+' cm /Im Do Q';
+  objek[konten]=['<< /Length '+teks.length+' >>\nstream\n'+teks+'\nendstream'];
+  const bin=atob(isi.data.split(',')[1]);
+  const bytes=new Uint8Array(bin.length);
+  for(let k=0;k<bin.length;k++)bytes[k]=bin.charCodeAt(k);
+  objek[gbr]=['<< /Type /XObject /Subtype /Image /Width '+isi.w+' /Height '+isi.h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+bytes.length+' >>\nstream\n',bytes,'\nendstream'];
+ });
+ const bagian=['%PDF-1.4\n'];
+ const posisi=[];
+ let total=9;
+ for(let n=1;n<objek.length;n++){
+  posisi[n]=total;
+  const kepala=n+' 0 obj\n';
+  bagian.push(kepala);total+=kepala.length;
+  for(const p of objek[n]){
+   bagian.push(p);
+   total+=typeof p==='string'?enc.encode(p).length:p.length;
+  }
+  bagian.push('\nendobj\n');total+=8;
+ }
+ let xref='xref\n0 '+objek.length+'\n0000000000 65535 f \n';
+ for(let n=1;n<objek.length;n++)xref+=String(posisi[n]).padStart(10,'0')+' 00000 n \n';
+ xref+='trailer\n<< /Size '+objek.length+' /Root 1 0 R >>\nstartxref\n'+total+'\n%%EOF';
+ bagian.push(xref);
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob(bagian,{type:'application/pdf'}));
+ a.download=nama;
+ a.click();
+}
+ </script>
 </body>
 </html>
