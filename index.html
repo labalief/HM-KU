@@ -40,7 +40,8 @@ small{color:#999}
 <body>
 
 <div class="card">
-<h2>Pengaturan</h2>
+<h2 onclick="lipat()" style="cursor:pointer">Pengaturan ▾</h2>
+<div id="isiAtur" style="display:none">
 <label>Grid</label><input id="grid">
 <label>HM dasar (Rp)</label><input id="hmDasar" type="number">
 <label>Gaji pokok (Rp)</label><input id="gaji" type="number">
@@ -54,6 +55,7 @@ small{color:#999}
 <label>Buka buku</label><input id="mulai" type="date">
 <label>Tutup buku</label><input id="tutup" type="date">
 <button onclick="simpanAtur()">Simpan Pengaturan</button>
+</div>
 </div>
 
 <div class="card">
@@ -135,7 +137,10 @@ const rp=n=>'Rp '+Math.round(n).toLocaleString('id-ID');
 const $=id=>document.getElementById(id);
 const sejam=()=>atur.gaji/173;
 const simpanData=()=>localStorage.setItem('data',JSON.stringify(data));
-
+function lipat(){
+ const el=$('isiAtur');
+ el.style.display=el.style.display=='none'?'block':'none';
+}
 function setStatus(s){
  status=(status==s)?'normal':s;
  if(status=='merah')$('ot').value=29;
