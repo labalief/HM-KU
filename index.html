@@ -98,13 +98,13 @@ small{color:#999}
 
  <div class="card">
 <h2>Foto Timesheet</h2>
-<label style="display:block;text-align:center;background:#0a7;color:#fff;padding:14px;border-radius:10px;font-weight:bold">Foto / Pilih Timesheet<input type="file" accept="image/*" onchange="simpanFoto('TS',event)" style="display:none"></label>
-<img id="prevTS" style="width:100%;border-radius:10px;margin-top:10px;display:none">
+<label style="display:block;text-align:center;background:#0a7;color:#fff;padding:14px;border-radius:10px;font-weight:bold">Foto Timesheet<input type="file" accept="image/*" capture="environment" onchange="simpanFoto('TS',event)" style="display:none"></label><img id="prevTS" style="width:100%;border-radius:10px;margin-top:10px;display:none">
+  <img id="prevTS" style="width:100%;border-radius:10px;margin-top:10px;display:none">
 <button onclick="unduhPDF('TS',false)">Unduh PDF Tanggal Ini</button>
 <button onclick="unduhPDF('TS',true)">Unduh PDF Sebulan</button>
 <h2 style="margin-top:20px">Foto SPL</h2>
-<label style="display:block;text-align:center;background:#07a;color:#fff;padding:14px;border-radius:10px;font-weight:bold">Foto / Pilih SPL<input type="file" accept="image/*" onchange="simpanFoto('SPL',event)" style="display:none"></label>
-<img id="prevSPL" style="width:100%;border-radius:10px;margin-top:10px;display:none">
+<label style="display:block;text-align:center;background:#07a;color:#fff;padding:14px;border-radius:10px;font-weight:bold">Foto SPL<input type="file" accept="image/*" capture="environment" onchange="simpanFoto('SPL',event)" style="display:none"></label><img id="prevSPL" style="width:100%;border-radius:10px;margin-top:10px;display:none">
+  <img id="prevSPL" style="width:100%;border-radius:10px;margin-top:10px;display:none">
 <button onclick="unduhPDF('SPL',false)">Unduh PDF SPL Tanggal Ini</button>
 <button onclick="unduhPDF('SPL',true)">Unduh PDF SPL Sebulan</button>
  </div>
